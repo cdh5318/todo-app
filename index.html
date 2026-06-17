@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>나의 할일 관리</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <div id="loadingOverlay" class="loading-overlay" style="display: none;">
+        <div class="spinner"></div>
+        <p>로딩 중...</p>
+    </div>
+    <div id="toastContainer" class="toast-container"></div>
+    <div class="container">
+        <header class="header">
+            <h1>
+                <span class="material-icons">check_circle</span>
+                나의 할일 관리
+            </h1>
+        </header>
+
+        <section class="user-info card">
+            <div class="user-input">
+                <div class="input-group">
+                    <span class="material-icons">person</span>
+                    <input type="text" id="userName" placeholder="이름을 입력하세요">
+                </div>
+                <button id="saveUserBtn" class="btn btn-primary">
+                    <span class="material-icons">save</span>
+                    저장
+                </button>
+            </div>
+            <div class="user-display" id="userDisplay" style="display: none;">
+                <div class="user-name">
+                    <span class="material-icons">person</span>
+                    <span id="userNameDisplay"></span>
+                </div>
+                <button id="editUserBtn" class="btn btn-secondary">
+                    <span class="material-icons">edit</span>
+                    수정
+                </button>
+            </div>
+        </section>
+
+        <section class="todo-input card">
+            <div class="input-wrapper">
+                <div class="input-group">
+                    <span class="material-icons">add_task</span>
+                    <input type="text" id="todoInput" placeholder="할일을 입력하세요">
+                </div>
+                <select id="prioritySelect" class="priority-select">
+                    <option value="high">🔴 높음</option>
+                    <option value="medium" selected>🟡 중간</option>
+                    <option value="low">🟢 낮음</option>
+                </select>
+                <button id="addTodoBtn" class="btn btn-primary">
+                    <span class="material-icons">add</span>
+                    추가
+                </button>
+            </div>
+        </section>
+
+        <div class="todo-sections">
+            <section class="priority-section high-priority" data-priority="high">
+                <div class="section-header">
+                    <span class="material-icons">priority_high</span>
+                    <h3>높은 우선순위</h3>
+                    <span class="count" id="count-high">0</span>
+                </div>
+                <ul class="todo-list" id="todoList-high" data-priority="high"></ul>
+            </section>
+
+            <section class="priority-section medium-priority" data-priority="medium">
+                <div class="section-header">
+                    <span class="material-icons">remove</span>
+                    <h3>중간 우선순위</h3>
+                    <span class="count" id="count-medium">0</span>
+                </div>
+                <ul class="todo-list" id="todoList-medium" data-priority="medium"></ul>
+            </section>
+
+            <section class="priority-section low-priority" data-priority="low">
+                <div class="section-header">
+                    <span class="material-icons">arrow_downward</span>
+                    <h3>낮은 우선순위</h3>
+                    <span class="count" id="count-low">0</span>
+                </div>
+                <ul class="todo-list" id="todoList-low" data-priority="low"></ul>
+            </section>
+        </div>
+    </div>
+
+    <script src="config.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

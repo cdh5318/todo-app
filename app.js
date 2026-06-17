@@ -4,9 +4,10 @@ class TodoApp {
             SUPABASE_CONFIG.url,
             SUPABASE_CONFIG.anonKey
         );
+        this.authUser = null;
         this.currentUserId = null;
-        this.todos = [];
         this.userName = '';
+        this.todos = [];
         this.draggedElement = null;
         this.draggedTodo = null;
         this.init();
@@ -14,15 +15,45 @@ class TodoApp {
 
     init() {
         this.setupEventListeners();
+        this.setupAuthListener();
         this.initializeApp().catch(error => this.handleError(error));
+    }
+
+    setupAuthListener() {
+        this.supabase.auth.onAuthStateChange((event, session) => {
+            if (event === 'SIGNED_IN') {
+                this.handleSignIn(session);
+            } else if (event === 'SIGNED_OUT') {
+                this.handleSignOut();
+            }
+        });
+    }
+
+    async handleSignIn(session) {
+        this.authUser = session.user;
+        this.currentUserId = session.user.id;
+        await this.loadOrCreateUserProfile();
+        await this.loadTodos();
+        this.displayUserInfo();
+        this.renderAllTodos();
+    }
+
+    handleSignOut() {
+        this.authUser = null;
+        this.currentUserId = null;
+        this.userName = '';
+        this.todos = [];
+        this.displayUserInfo();
+        this.renderAllTodos();
     }
 
     async initializeApp() {
         try {
             this.showLoading();
-            await this.loadOrCreateUser();
-            await this.migrateFromLocalStorage();
-            await this.loadTodos();
+            await this.checkAuthSession();
+            if (this.currentUserId) {
+                await this.loadTodos();
+            }
             this.displayUserInfo();
             this.renderAllTodos();
         } catch (error) {
@@ -32,11 +63,81 @@ class TodoApp {
         }
     }
 
+    async checkAuthSession() {
+        const { data: { session } } = await this.supabase.auth.getSession();
+
+        if (session) {
+            this.authUser = session.user;
+            this.currentUserId = session.user.id;
+            await this.loadOrCreateUserProfile();
+        } else {
+            this.authUser = null;
+            this.currentUserId = null;
+            this.userName = '';
+        }
+    }
+
+    async loadOrCreateUserProfile() {
+        if (!this.currentUserId) return;
+
+        try {
+            const { data, error } = await this.supabase
+                .from('users')
+                .select('*')
+                .eq('id', this.currentUserId)
+                .single();
+
+            if (error && error.code === 'PGRST116') {
+                // 프로필이 없으면 생성 (이메일 인증 후 첫 로그인)
+                const defaultName = this.authUser.email.split('@')[0];
+                const { data: newUser, error: insertError } = await this.supabase
+                    .from('users')
+                    .insert({
+                        id: this.currentUserId,
+                        name: defaultName,
+                        email: this.authUser.email
+                    })
+                    .select()
+                    .single();
+
+                if (insertError) {
+                    console.error('프로필 생성 오류:', insertError);
+                    this.userName = defaultName;
+                } else {
+                    this.userName = newUser.name;
+                }
+            } else if (error) {
+                throw error;
+            } else {
+                this.userName = data.name;
+            }
+        } catch (error) {
+            console.error('프로필 로드 오류:', error);
+            this.userName = this.authUser.email;
+        }
+    }
+
     setupEventListeners() {
-        document.getElementById('saveUserBtn').addEventListener('click', () => this.saveUserName());
-        document.getElementById('editUserBtn').addEventListener('click', () => this.editUserName());
-        document.getElementById('userName').addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') this.saveUserName();
+        document.getElementById('loginBtn').addEventListener('click', () => this.login());
+        document.getElementById('signupBtn').addEventListener('click', () => this.signup());
+        document.getElementById('logoutBtn').addEventListener('click', () => this.logout());
+
+        document.getElementById('showSignupLink').addEventListener('click', (e) => {
+            e.preventDefault();
+            this.showSignupForm();
+        });
+
+        document.getElementById('showLoginLink').addEventListener('click', (e) => {
+            e.preventDefault();
+            this.showLoginForm();
+        });
+
+        document.getElementById('loginPassword').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') this.login();
+        });
+
+        document.getElementById('signupPassword').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') this.signup();
         });
 
         document.getElementById('addTodoBtn').addEventListener('click', () => this.addTodo());
@@ -45,6 +146,163 @@ class TodoApp {
         });
 
         this.setupDragAndDrop();
+    }
+
+    showLoginForm() {
+        document.getElementById('loginForm').style.display = 'flex';
+        document.getElementById('signupForm').style.display = 'none';
+        document.getElementById('loginError').textContent = '';
+        document.getElementById('signupError').textContent = '';
+    }
+
+    showSignupForm() {
+        document.getElementById('loginForm').style.display = 'none';
+        document.getElementById('signupForm').style.display = 'flex';
+        document.getElementById('loginError').textContent = '';
+        document.getElementById('signupError').textContent = '';
+    }
+
+    async signup() {
+        const name = document.getElementById('signupName').value.trim();
+        const email = document.getElementById('signupEmail').value.trim();
+        const password = document.getElementById('signupPassword').value;
+        const errorElement = document.getElementById('signupError');
+
+        errorElement.textContent = '';
+
+        if (!name) {
+            errorElement.textContent = '이름을 입력해주세요.';
+            return;
+        }
+
+        if (!email) {
+            errorElement.textContent = '이메일을 입력해주세요.';
+            return;
+        }
+
+        if (!password || password.length < 6) {
+            errorElement.textContent = '비밀번호는 최소 6자 이상이어야 합니다.';
+            return;
+        }
+
+        try {
+            const signupBtn = document.getElementById('signupBtn');
+            signupBtn.disabled = true;
+
+            const { data, error } = await this.supabase.auth.signUp({
+                email: email,
+                password: password
+            });
+
+            if (error) throw error;
+
+            if (data.user) {
+                // 이메일 확인이 필요한 경우
+                if (data.user.identities && data.user.identities.length === 0) {
+                    this.showSuccess('회원가입 성공! 이메일을 확인해주세요.');
+                    this.showLoginForm();
+                } else {
+                    // 이메일 확인이 비활성화된 경우 바로 프로필 생성
+                    await this.supabase
+                        .from('users')
+                        .insert({
+                            id: data.user.id,
+                            name: name,
+                            email: email
+                        });
+
+                    this.showSuccess('회원가입 성공! 이메일 인증 링크를 확인해주세요.');
+                }
+
+                document.getElementById('signupName').value = '';
+                document.getElementById('signupEmail').value = '';
+                document.getElementById('signupPassword').value = '';
+            }
+        } catch (error) {
+            console.error('회원가입 오류:', error);
+
+            if (error.message.includes('already registered')) {
+                errorElement.textContent = '이미 등록된 이메일입니다.';
+            } else {
+                errorElement.textContent = '회원가입 실패: ' + error.message;
+            }
+        } finally {
+            document.getElementById('signupBtn').disabled = false;
+        }
+    }
+
+    async login() {
+        const email = document.getElementById('loginEmail').value.trim();
+        const password = document.getElementById('loginPassword').value;
+        const errorElement = document.getElementById('loginError');
+
+        errorElement.textContent = '';
+
+        if (!email) {
+            errorElement.textContent = '이메일을 입력해주세요.';
+            return;
+        }
+
+        if (!password) {
+            errorElement.textContent = '비밀번호를 입력해주세요.';
+            return;
+        }
+
+        try {
+            const loginBtn = document.getElementById('loginBtn');
+            loginBtn.disabled = true;
+
+            const { data, error } = await this.supabase.auth.signInWithPassword({
+                email: email,
+                password: password
+            });
+
+            if (error) throw error;
+
+            this.showSuccess('로그인 성공!');
+
+            document.getElementById('loginEmail').value = '';
+            document.getElementById('loginPassword').value = '';
+        } catch (error) {
+            console.error('로그인 오류:', error);
+
+            if (error.message.includes('Invalid login credentials')) {
+                errorElement.textContent = '이메일 또는 비밀번호가 올바르지 않습니다.';
+            } else {
+                errorElement.textContent = '로그인 실패: ' + error.message;
+            }
+        } finally {
+            document.getElementById('loginBtn').disabled = false;
+        }
+    }
+
+    async logout() {
+        try {
+            const { error } = await this.supabase.auth.signOut();
+            if (error) throw error;
+
+            this.showSuccess('로그아웃되었습니다.');
+        } catch (error) {
+            console.error('로그아웃 오류:', error);
+            this.showError('로그아웃 실패');
+        }
+    }
+
+    displayUserInfo() {
+        const loginForm = document.getElementById('loginForm');
+        const signupForm = document.getElementById('signupForm');
+        const userDisplay = document.getElementById('userDisplay');
+
+        if (this.authUser) {
+            loginForm.style.display = 'none';
+            signupForm.style.display = 'none';
+            userDisplay.style.display = 'flex';
+            document.getElementById('userNameDisplay').textContent = `${this.userName}님의 할일`;
+        } else {
+            loginForm.style.display = 'flex';
+            signupForm.style.display = 'none';
+            userDisplay.style.display = 'none';
+        }
     }
 
     setupDragAndDrop() {
@@ -125,105 +383,6 @@ class TodoApp {
         }, { offset: Number.NEGATIVE_INFINITY }).element;
     }
 
-    async loadOrCreateUser() {
-        const cachedUserId = localStorage.getItem('userId');
-
-        if (cachedUserId) {
-            const { data, error } = await this.supabase
-                .from('users')
-                .select('*')
-                .eq('id', cachedUserId)
-                .single();
-
-            if (!error && data) {
-                this.currentUserId = data.id;
-                this.userName = data.name;
-                return;
-            }
-        }
-
-        const legacyUserName = localStorage.getItem('userName');
-
-        if (legacyUserName) {
-            const { data, error } = await this.supabase
-                .from('users')
-                .insert({ name: legacyUserName })
-                .select()
-                .single();
-
-            if (!error && data) {
-                this.currentUserId = data.id;
-                this.userName = data.name;
-                localStorage.setItem('userId', data.id);
-                localStorage.removeItem('userName');
-                return;
-            }
-        }
-
-        this.currentUserId = null;
-        this.userName = '';
-    }
-
-    async saveUserName() {
-        const nameInput = document.getElementById('userName');
-        const name = nameInput.value.trim();
-
-        if (!name) return;
-
-        try {
-            const saveBtn = document.getElementById('saveUserBtn');
-            saveBtn.disabled = true;
-
-            if (this.currentUserId) {
-                const { error } = await this.supabase
-                    .from('users')
-                    .update({ name })
-                    .eq('id', this.currentUserId);
-
-                if (error) throw error;
-
-                this.userName = name;
-            } else {
-                const { data, error } = await this.supabase
-                    .from('users')
-                    .insert({ name })
-                    .select()
-                    .single();
-
-                if (error) throw error;
-
-                this.currentUserId = data.id;
-                this.userName = data.name;
-                localStorage.setItem('userId', data.id);
-            }
-
-            this.displayUserInfo();
-        } catch (error) {
-            this.showError('사용자 이름 저장 실패');
-            console.error(error);
-        } finally {
-            document.getElementById('saveUserBtn').disabled = false;
-        }
-    }
-
-    editUserName() {
-        document.querySelector('.user-input').style.display = 'flex';
-        document.querySelector('.user-display').style.display = 'none';
-        document.getElementById('userName').value = this.userName;
-        document.getElementById('userName').focus();
-    }
-
-    displayUserInfo() {
-        if (this.userName) {
-            document.getElementById('userNameDisplay').textContent = `${this.userName}님의 할일`;
-            document.querySelector('.user-input').style.display = 'none';
-            document.querySelector('.user-display').style.display = 'flex';
-        } else {
-            document.querySelector('.user-input').style.display = 'flex';
-            document.querySelector('.user-display').style.display = 'none';
-        }
-    }
-
     async loadTodos() {
         if (!this.currentUserId) {
             this.todos = [];
@@ -257,7 +416,7 @@ class TodoApp {
         if (!text) return;
 
         if (!this.currentUserId) {
-            this.showError('먼저 이름을 입력해주세요');
+            this.showError('로그인이 필요합니다');
             return;
         }
 
@@ -335,50 +494,6 @@ class TodoApp {
         } catch (error) {
             this.showError('할일 삭제 실패');
             console.error(error);
-        }
-    }
-
-    async migrateFromLocalStorage() {
-        if (!this.currentUserId) return;
-
-        const storedTodos = localStorage.getItem('todos');
-        if (!storedTodos) return;
-
-        try {
-            const oldTodos = JSON.parse(storedTodos);
-            if (!Array.isArray(oldTodos) || oldTodos.length === 0) {
-                localStorage.removeItem('todos');
-                return;
-            }
-
-            const { data: existingTodos } = await this.supabase
-                .from('todos')
-                .select('id')
-                .eq('user_id', this.currentUserId);
-
-            if (existingTodos && existingTodos.length > 0) {
-                localStorage.removeItem('todos');
-                return;
-            }
-
-            const todosToInsert = oldTodos.map(todo => ({
-                user_id: this.currentUserId,
-                text: todo.text,
-                priority: todo.priority || 'medium',
-                completed: todo.completed || false,
-                order: todo.order !== undefined ? todo.order : 0
-            }));
-
-            const { error } = await this.supabase
-                .from('todos')
-                .insert(todosToInsert);
-
-            if (error) throw error;
-
-            localStorage.removeItem('todos');
-            console.log('localStorage 데이터 마이그레이션 완료');
-        } catch (error) {
-            console.error('마이그레이션 오류:', error);
         }
     }
 

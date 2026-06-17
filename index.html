@@ -24,24 +24,71 @@
         </header>
 
         <section class="user-info card">
-            <div class="user-input">
-                <div class="input-group">
-                    <span class="material-icons">person</span>
-                    <input type="text" id="userName" placeholder="이름을 입력하세요">
+            <!-- Login Form -->
+            <div class="auth-form" id="loginForm">
+                <h2>로그인</h2>
+                <div class="form-group">
+                    <div class="input-group">
+                        <span class="material-icons">email</span>
+                        <input type="email" id="loginEmail" placeholder="이메일">
+                    </div>
                 </div>
-                <button id="saveUserBtn" class="btn btn-primary">
-                    <span class="material-icons">save</span>
-                    저장
+                <div class="form-group">
+                    <div class="input-group">
+                        <span class="material-icons">lock</span>
+                        <input type="password" id="loginPassword" placeholder="비밀번호">
+                    </div>
+                </div>
+                <div class="error-message" id="loginError"></div>
+                <button id="loginBtn" class="btn btn-primary">
+                    <span class="material-icons">login</span>
+                    로그인
                 </button>
+                <p class="auth-form-toggle">
+                    계정이 없으신가요? <a href="#" id="showSignupLink">회원가입</a>
+                </p>
             </div>
+
+            <!-- Signup Form -->
+            <div class="auth-form" id="signupForm" style="display: none;">
+                <h2>회원가입</h2>
+                <div class="form-group">
+                    <div class="input-group">
+                        <span class="material-icons">person</span>
+                        <input type="text" id="signupName" placeholder="이름">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <div class="input-group">
+                        <span class="material-icons">email</span>
+                        <input type="email" id="signupEmail" placeholder="이메일">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <div class="input-group">
+                        <span class="material-icons">lock</span>
+                        <input type="password" id="signupPassword" placeholder="비밀번호 (최소 6자)">
+                    </div>
+                </div>
+                <div class="error-message" id="signupError"></div>
+                <button id="signupBtn" class="btn btn-primary">
+                    <span class="material-icons">person_add</span>
+                    회원가입
+                </button>
+                <p class="auth-form-toggle">
+                    이미 계정이 있으신가요? <a href="#" id="showLoginLink">로그인</a>
+                </p>
+            </div>
+
+            <!-- Authenticated View -->
             <div class="user-display" id="userDisplay" style="display: none;">
                 <div class="user-name">
                     <span class="material-icons">person</span>
                     <span id="userNameDisplay"></span>
                 </div>
-                <button id="editUserBtn" class="btn btn-secondary">
-                    <span class="material-icons">edit</span>
-                    수정
+                <button id="logoutBtn" class="btn btn-secondary">
+                    <span class="material-icons">logout</span>
+                    로그아웃
                 </button>
             </div>
         </section>

@@ -523,3 +523,71 @@ body {
         max-width: none;
     }
 }
+
+.auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.auth-form h2 {
+    color: var(--text-primary);
+    font-size: 1.5rem;
+    font-weight: 500;
+    margin: 0 0 8px 0;
+    text-align: center;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.form-group label {
+    color: var(--text-secondary);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.auth-form-toggle {
+    text-align: center;
+    color: var(--text-secondary);
+    font-size: 14px;
+    margin: 8px 0 0 0;
+}
+
+.auth-form-toggle a {
+    color: var(--primary-color);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.auth-form-toggle a:hover {
+    text-decoration: underline;
+}
+
+.error-message {
+    color: var(--high-priority);
+    font-size: 14px;
+    min-height: 20px;
+    padding: 4px 8px;
+    background: #ffebee;
+    border-radius: 4px;
+    display: none;
+}
+
+.error-message:not(:empty) {
+    display: block;
+}
+
+.auth-form .btn {
+    width: 100%;
+    justify-content: center;
+}
+
+@media (max-width: 480px) {
+    .auth-form h2 {
+        font-size: 1.25rem;
+    }
+}

@@ -50,6 +50,14 @@ class TodoApp {
     async initializeApp() {
         try {
             this.showLoading();
+
+            // Check if we're coming back from an OAuth redirect
+            const hashParams = new URLSearchParams(window.location.hash.substring(1));
+            if (hashParams.get('access_token')) {
+                // Wait for Supabase to process the callback
+                await new Promise(resolve => setTimeout(resolve, 500));
+            }
+
             await this.checkAuthSession();
             if (this.currentUserId) {
                 await this.loadTodos();
@@ -88,14 +96,34 @@ class TodoApp {
                 .single();
 
             if (error && error.code === 'PGRST116') {
-                // 프로필이 없으면 생성 (이메일 인증 후 첫 로그인)
-                const defaultName = this.authUser.email.split('@')[0];
+                // 프로필이 없으면 생성
+                let defaultName;
+
+                // OAuth 제공자의 user_metadata에서 이름 추출
+                if (this.authUser.user_metadata) {
+                    // Google: full_name 또는 name
+                    // GitHub: full_name 또는 user_name
+                    defaultName = this.authUser.user_metadata.full_name
+                        || this.authUser.user_metadata.name
+                        || this.authUser.user_metadata.user_name;
+                }
+
+                // 이름이 없으면 이메일 앞부분 사용
+                if (!defaultName && this.authUser.email) {
+                    defaultName = this.authUser.email.split('@')[0];
+                }
+
+                // 최종 폴백
+                if (!defaultName) {
+                    defaultName = 'User';
+                }
+
                 const { data: newUser, error: insertError } = await this.supabase
                     .from('users')
                     .insert({
                         id: this.currentUserId,
                         name: defaultName,
-                        email: this.authUser.email
+                        email: this.authUser.email || ''
                     })
                     .select()
                     .single();
@@ -113,7 +141,7 @@ class TodoApp {
             }
         } catch (error) {
             console.error('프로필 로드 오류:', error);
-            this.userName = this.authUser.email;
+            this.userName = this.authUser.email || 'User';
         }
     }
 
@@ -139,6 +167,14 @@ class TodoApp {
         document.getElementById('signupPassword').addEventListener('keypress', (e) => {
             if (e.key === 'Enter') this.signup();
         });
+
+        // OAuth login buttons
+        document.getElementById('googleLoginBtn').addEventListener('click', () => this.signInWithOAuth('google'));
+        document.getElementById('githubLoginBtn').addEventListener('click', () => this.signInWithOAuth('github'));
+
+        // OAuth signup buttons (same handlers - OAuth doesn't distinguish login/signup)
+        document.getElementById('googleSignupBtn').addEventListener('click', () => this.signInWithOAuth('google'));
+        document.getElementById('githubSignupBtn').addEventListener('click', () => this.signInWithOAuth('github'));
 
         document.getElementById('addTodoBtn').addEventListener('click', () => this.addTodo());
         document.getElementById('todoInput').addEventListener('keypress', (e) => {
@@ -285,6 +321,59 @@ class TodoApp {
         } catch (error) {
             console.error('로그아웃 오류:', error);
             this.showError('로그아웃 실패');
+        }
+    }
+
+    async signInWithOAuth(provider) {
+        try {
+            // Clear existing errors
+            document.getElementById('loginError').textContent = '';
+            document.getElementById('signupError').textContent = '';
+
+            // Disable all OAuth buttons to prevent double-clicks
+            const oauthButtons = document.querySelectorAll('.btn-oauth');
+            oauthButtons.forEach(btn => btn.disabled = true);
+
+            console.log('Starting OAuth with provider:', provider);
+            console.log('Redirect URL:', window.location.origin + window.location.pathname);
+
+            const { data, error } = await this.supabase.auth.signInWithOAuth({
+                provider: provider,
+                options: {
+                    redirectTo: window.location.origin + window.location.pathname
+                }
+            });
+
+            if (error) {
+                console.error('OAuth error details:', error);
+                throw error;
+            }
+
+            console.log('OAuth initiated successfully:', data);
+            // User will be redirected to OAuth provider's page
+            // Actual sign-in handling happens in onAuthStateChange listener
+
+        } catch (error) {
+            console.error(`${provider} OAuth 오류:`, error);
+            console.error('Error stack:', error.stack);
+
+            // Re-enable buttons on error
+            const oauthButtons = document.querySelectorAll('.btn-oauth');
+            oauthButtons.forEach(btn => btn.disabled = false);
+
+            // Show error in both forms
+            const loginError = document.getElementById('loginError');
+            const signupError = document.getElementById('signupError');
+            const errorMessage = `${provider} 로그인 실패: ${error.message}`;
+
+            if (loginError.offsetParent !== null) {
+                loginError.textContent = errorMessage;
+            }
+            if (signupError.offsetParent !== null) {
+                signupError.textContent = errorMessage;
+            }
+
+            this.showError(errorMessage);
         }
     }
 

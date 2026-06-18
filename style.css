@@ -407,6 +407,92 @@ body {
     }
 }
 
+/* OAuth Styles */
+.oauth-divider {
+    display: flex;
+    align-items: center;
+    text-align: center;
+    margin: 16px 0;
+    color: var(--text-secondary);
+}
+
+.oauth-divider::before,
+.oauth-divider::after {
+    content: '';
+    flex: 1;
+    border-bottom: 1px solid var(--divider);
+}
+
+.oauth-divider span {
+    padding: 0 16px;
+    font-size: 14px;
+}
+
+.oauth-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.btn-oauth {
+    background: white;
+    color: var(--text-primary);
+    border: 2px solid var(--divider);
+    justify-content: center;
+    width: 100%;
+    font-size: 15px;
+    text-transform: none;
+    font-weight: 500;
+    padding: 12px 20px;
+}
+
+.btn-oauth:hover {
+    background: var(--background);
+    border-color: var(--text-secondary);
+}
+
+.btn-oauth:disabled {
+    background: var(--background);
+    cursor: not-allowed;
+}
+
+.btn-google {
+    border-color: #4285F4;
+}
+
+.btn-google:hover {
+    background: #f7f9fc;
+    border-color: #4285F4;
+}
+
+.btn-github {
+    background: #24292e;
+    color: white;
+    border-color: #24292e;
+}
+
+.btn-github:hover {
+    background: #1b1f23;
+    border-color: #1b1f23;
+}
+
+.oauth-icon {
+    width: 20px;
+    height: 20px;
+    margin-right: 4px;
+}
+
+@media (max-width: 480px) {
+    .oauth-buttons {
+        gap: 10px;
+    }
+
+    .btn-oauth {
+        font-size: 14px;
+        padding: 10px 16px;
+    }
+}
+
 .loading-overlay {
     position: fixed;
     top: 0;
